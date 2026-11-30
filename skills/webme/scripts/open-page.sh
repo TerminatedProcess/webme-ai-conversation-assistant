@@ -12,6 +12,49 @@ set -u
 (( $# )) || exit 0
 browser=$(head -1 "$HOME/webme/.browser" 2>/dev/null); browser=${browser:-default}
 
+# KDE Plasma 6: a new window normally lands on the current virtual desktop, but
+# not always. On a cold start the browser takes seconds and restores its last
+# session, and the page may land in a restored window on another desktop. So
+# for 20 s, watch for a window whose title starts with one of the pages'
+# <title>s and pull it to the desktop the user is on *at that moment*, then
+# focus it. Each window is moved once. No-op outside KDE.
+kde_follow() {
+  local q; q=$(command -v qdbus6 || command -v qdbus) || return 0
+  [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] || return 0
+  local titles=() p t
+  for p in "$@"; do
+    t=$(grep -o -m1 '<title>[^<]*</title>' "$p" 2>/dev/null | sed 's/<[^>]*>//g')
+    [[ -n $t ]] && titles+=("$t")
+  done
+  (( ${#titles[@]} )) || return 0
+  local name="webme-follow-$$" js="${TMPDIR:-/tmp}/webme-follow-$$.js" json
+  json=$(printf '%s\n' "${titles[@]}" | sed 's/\\/\\\\/g; s/"/\\"/g; s/.*/"&"/' | paste -sd, -)
+  cat > "$js" <<EOF
+const titles = [$json];
+const done = new Set();
+function check(w) {
+  if (!w || done.has(w.internalId.toString())) return;
+  if (!titles.some(t => (w.caption || "").startsWith(t))) return;
+  done.add(w.internalId.toString());
+  w.desktops = [workspace.currentDesktop];
+  workspace.activeWindow = w;
+}
+function watch(w) { check(w); w.captionChanged.connect(() => check(w)); }
+if (typeof workspace.windowList === "function") {
+  // Windows already showing a page (an older tab the user placed) are left alone.
+  workspace.windowList().forEach(w => {
+    if (titles.some(t => (w.caption || "").startsWith(t))) done.add(w.internalId.toString());
+    watch(w);
+  });
+  workspace.windowAdded.connect(watch);
+}
+EOF
+  local id; id=$("$q" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$js" "$name" 2>/dev/null) || return 0
+  "$q" org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null 2>&1
+  # Unload after 20 s, detached so this script returns immediately.
+  setsid -f bash -c "sleep 20; '$q' org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript '$name' >/dev/null 2>&1; rm -f '$js'" >/dev/null 2>&1 </dev/null
+}
+
 case "$(uname -s)" in
   Darwin)
     # macOS opens on the current Space unless the app is pinned to another one.
@@ -33,14 +76,16 @@ case "$(uname -s)" in
 
   *)  # Linux / BSD
     urls=(); for p in "$@"; do urls+=("file://$p"); done
+    kde_follow "$@"
     cmd=$browser
     if [[ $browser == default ]]; then
       desktop=$(xdg-settings get default-web-browser 2>/dev/null)
       for d in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/local/share/applications /usr/share/applications; do
         [[ -n $desktop && -f $d/$desktop ]] && { cmd=$(grep -m1 '^Exec=' "$d/$desktop" | sed 's/^Exec=//; s/ %[a-zA-Z]//g'); break; }
       done
-      [[ $cmd == default ]] && { for u in "${urls[@]}"; do setsid xdg-open "$u" >/dev/null 2>&1 & done; exit 0; }
+      [[ $cmd == default ]] && { for u in "${urls[@]}"; do setsid -f xdg-open "$u" >/dev/null 2>&1 </dev/null; done; exit 0; }
     fi
-    setsid $cmd --new-window "${urls[@]}" >/dev/null 2>&1 &
+    # -f + </dev/null: fully detached, or the browser can die with the calling shell.
+    setsid -f $cmd --new-window "${urls[@]}" >/dev/null 2>&1 </dev/null
     ;;
 esac

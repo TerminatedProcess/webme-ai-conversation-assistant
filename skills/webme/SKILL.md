@@ -72,7 +72,9 @@ It reads `~/webme/.browser` and opens the pages in **one new window**, so the
 page appears on the workspace / virtual desktop the user is on (a new tab
 would join the browser's existing window, wherever that is). It handles
 Linux, macOS and Windows (Git Bash), and finds the executable of the default
-browser so that one gets a new window too. **Several pages at once (e.g. a
+browser so that one gets a new window too. On KDE Plasma 6 it also pulls the
+page's window to the user's current desktop and focuses it, even after a slow
+cold start or a session restore. **Several pages at once (e.g. a
 request that creates more than one): pass them all in one call**, so they
 become tabs of the same new window instead of one window each.
 
