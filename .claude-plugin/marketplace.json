@@ -8,8 +8,8 @@
     {
       "name": "webme",
       "source": "./",
-      "description": "Live, auto-refreshing local web pages that summarize your AI coding conversation."
+      "description": "Live, auto-refreshing local web pages of anything Claude can generate: summaries, charts, diagrams, reports and more."
     }
   ],
-  "description": "webme: live web pages that summarize your AI coding conversation, updated every turn."
+  "description": "webme: live local web pages for your AI conversation (summaries, charts, diagrams, reports, anything Claude can generate), updated every turn."
 }

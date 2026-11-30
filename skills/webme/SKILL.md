@@ -1,6 +1,6 @@
 ---
 name: webme
-description: Maintain live, auto-refreshing local web pages for the conversation: a running summary (state, recommendations, numbers, deadlines, open questions, decisions) updated every turn with orange arrows on what changed, plus one-off pages such as charts or document lists. Several pages per conversation; Claude decides whether a request adds to an existing page or starts a new one. Not for cloud (web) sessions. Use ONLY when the user explicitly asks — "webme", "/webme", "make a web page of this conversation", "keep a running summary page". Never start one unprompted.
+description: Maintain live, auto-refreshing local web pages for the conversation, holding anything Claude can generate — a running summary (state, recommendations, numbers, deadlines, open questions, decisions) updated every turn, and pages of any other kind on request: charts, diagrams, flowcharts, timelines, reports, comparison tables, checklists, explainers, study guides, document lists, UI mockups, code walkthroughs. Orange arrows mark what changed. Several pages per project; Claude decides whether a request adds to an existing page or starts a new one. Not for cloud (web) sessions. Use ONLY when the user explicitly asks — "webme", "/webme", "webme: <anything>", "make a web page of this", "keep a running summary page". Never start one unprompted.
 ---
 
 # webme — living pages for the conversation
@@ -8,6 +8,13 @@ description: Maintain live, auto-refreshing local web pages for the conversation
 Long chats scroll away. A webme page is the user's **stable reference**: what
 is true *now*, not a transcript. Keep chat replies short and let pages carry
 the detail. A conversation can have **several pages**, one per purpose.
+
+**A page can hold anything you can generate.** The running summary is the
+default (`webme` alone), but `webme: <request>` can ask for any content that
+reads better in a browser than in a terminal: a chart, an architecture or
+flow diagram, a timeline, a report, a comparison table, a checklist, an
+explainer or study guide, a UI mockup, a code walkthrough, a document list.
+Build exactly what was asked, as a well-designed page, and keep it current.
 
 ## Where it runs
 
@@ -40,8 +47,9 @@ page on the open list, not just its topic:
 - **Same purpose → add to that page.** More facts for a running summary, one
   more slice on an existing chart, more years on an existing document list.
 - **Different purpose → new page**, even if the topic is the same. "Summarize
-  our conversation", "pie chart of the allocation" and "pull up my tax
-  documents for 2022–2024" are three pages, even if they're all about taxes.
+  our conversation", "pie chart of the allocation", "pull up my tax
+  documents for 2022–2024" and "explain how capital-gains brackets work" are
+  four pages, even if they're all about taxes.
 - **A different topic → always a new page.**
 - **Say what you chose in one line** ("new page: `webme-tax-docs.html`" or
   "added to `webme-hostlore-ui.html`"). The user redirects if it's wrong.
@@ -90,7 +98,8 @@ Claude's tab group, so Claude can't see or switch to it.
    - `<meta name="webme-purpose" content="<one line: what this page is for>">`.
    - `<meta name="webme-kind" content="living">` or `"snapshot"`:
      - **living:** a running summary, updated every turn (below).
-     - **snapshot:** a one-off view (a chart, a document list, a report).
+     - **snapshot:** any other generated page (a chart, diagram, report,
+       explainer, checklist, mockup, document list, …).
        Update it when the user asks, or when the data it shows changes
        anywhere in the conversation (see "Keep every page in sync").
    - `<meta http-equiv="refresh" content="15">`.
@@ -213,11 +222,16 @@ own data changes.
 
 ## Page shape
 
-Self-contained HTML in a single file: inline CSS and SVG, no CDNs, no
-external scripts. That keeps it private and working offline.
+Self-contained HTML in a single file: inline CSS and SVG (a small inline
+`<script>` is fine when the content needs it, e.g. sorting a table), no CDNs,
+no external scripts or fonts. That keeps it private and working offline. The
+page reloads every 15 s, so don't build anything that needs typed-in state
+to survive a reload.
 
-A snapshot page is just its one view (chart, list, report), a header with
-its purpose, and Sources. For a living page, use the sections that fit the
+A snapshot page is the content that was asked for, laid out for that
+content (a diagram page is mostly the diagram; an explainer reads like a
+short article with headings; a checklist has checkboxes), plus a header with
+its purpose and, where facts were used, Sources. For a living page, use the sections that fit the
 topic, roughly in this order:
 
 | Section | Purpose |
@@ -242,6 +256,12 @@ Use whichever communicates fastest:
   sequences, deadlines, "if X then Y" logic.
 - **Highlighting:** `<mark>` or colored spans for the critical numbers or
   words. Never use color alone; pair it with a symbol or text (✔ ✖ ⚠).
+- **Diagrams (inline SVG):** architecture, data flow, state machines,
+  sequence diagrams, org/dependency trees. Draw them yourself; no diagram
+  libraries from a CDN.
+- **Code:** `<pre><code>` blocks with light inline-CSS highlighting for
+  walkthroughs and before/after diffs.
+- **Mockups:** plain HTML/CSS approximating the proposed UI.
 - **Image:** embed a local image by relative path when the user provided one
   or it really helps.
 - Plain short bullets when nothing else fits. Text the user can skim, not essays.
@@ -261,5 +281,7 @@ Use whichever communicates fastest:
   personal health, financial or legal details.
 - Uncertain or stale figures carry a `.tbd` marker and say where they came
   from. Facts verified online carry the check date in Sources.
-- The page mirrors the conversation. Don't put recommendations on it that
-  weren't made in chat.
+- A summary page mirrors the conversation. Don't put recommendations on it
+  that weren't made in chat. A generated page (explainer, report, diagram)
+  holds new content by design; still flag in chat anything on it the user
+  should act on.

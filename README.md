@@ -1,12 +1,14 @@
 # webme: AI conversation assistant
 
-**Live web pages that summarize your AI coding conversation, kept up to date while you talk.**
+**Live web pages for your AI coding conversation: anything Claude can generate, in your browser, kept up to date while you talk.**
 
-Long chats with an AI agent scroll away. The recommendation from an hour ago,
-the numbers you compared, the question still waiting for an answer: all buried
-somewhere in the transcript. **webme** gives you a page in your browser that
-shows **where the conversation stands right now**, and the agent rewrites it
-every turn. Orange arrows show what just changed.
+Long chats with an AI agent scroll away, and a terminal is a poor place for a
+chart, a diagram or a long explanation. **webme** puts it in your browser
+instead. Ask for a running summary of **where the conversation stands right
+now**, or for anything else: a chart, an architecture diagram, a timeline, a
+report, a comparison table, a checklist, an explainer, a UI mockup, a code
+walkthrough. The agent keeps every page current as the conversation moves.
+Orange arrows show what just changed.
 
 ![A webme summary page: alert box, current recommendation, cost table, bar chart, open questions and decision log](docs/screenshot.png)
 
@@ -16,18 +18,24 @@ every turn. Orange arrows show what just changed.
 
 ## What it does
 
-- **A running summary of the conversation.** Current recommendation (with the
-  *why*), the key numbers, steps, open questions, a dated decision log, sources.
-  It shows what's true *now*: stale content is replaced, not appended.
+- **Anything Claude can generate, as a page.** `webme: <request>` turns any
+  request into a self-contained page: charts, flow and architecture diagrams,
+  timelines, reports, comparisons, checklists, explainers and study guides,
+  UI mockups, code walkthroughs, document lists.
+- **A running summary of the conversation.** Plain `webme` gives you the
+  current recommendation (with the *why*), the key numbers, steps, open
+  questions, a dated decision log, sources. It shows what's true *now*: stale
+  content is replaced, not appended.
 - **➜ Change markers.** Every turn, the agent clears the old arrows and marks
   exactly what it just changed, so you see the update at a glance.
-- **More than one page.** Ask for a chart, a document list or a report and you
-  get a separate page next to the summary. The agent decides on its own whether
+- **More than one page.** Each new purpose gets its own page next to the
+  summary. The agent decides on its own whether
   a request adds to an existing page or needs a new one, and tells you which.
 - **Pages stay in sync.** When a number changes on the summary, the chart that
   shows it is redrawn in the same turn.
-- **The right visual for the job.** Tables for comparisons, inline SVG bar
-  charts for magnitudes, flow diagrams for sequences and deadlines.
+- **The right visual for the job.** Tables for comparisons, inline SVG charts
+  for magnitudes, diagrams for systems and sequences, formatted code for
+  walkthroughs.
 - **Private and offline.** Each page is a single self-contained HTML file on
   your machine. There are no CDNs, no external scripts and no uploads.
 
@@ -70,6 +78,10 @@ Just ask. In Claude Code you can also run the command directly: `/webme:webme`
 | `webme` | A living summary of the conversation so far, updated every turn |
 | `webme: pie chart of the budget allocation` | A separate chart page. It's redrawn when the numbers change. |
 | `webme: list the tax documents for 2022–2024` | A separate document-list page |
+| `webme: diagram how the auth flow works` | An architecture / sequence diagram page |
+| `webme: explain Rust lifetimes with examples` | An explainer page you can read alongside the chat |
+| `webme: mock up the settings screen we discussed` | An HTML/CSS mockup page |
+| `webme: release checklist for v2` | A checklist page, ticked off as you go |
 | *(later, same chat)* `add 2021 to the tax list` | The existing list page is updated, with arrows on the new rows |
 | `webme: retire the cost chart` | Stops reopening it; the file stays |
 | `webme: clean up` | Deletes retired pages' files, after you confirm |
@@ -113,7 +125,7 @@ into the project list on resume.
 | Kind | Example | Updated |
 |---|---|---|
 | **living** | the conversation summary | every turn that adds a fact, number, decision or question |
-| **snapshot** | a chart, a document list, a report | when you ask, or when the data it shows changes |
+| **snapshot** | anything else: a chart, diagram, report, explainer, checklist, mockup, document list | when you ask, or when the data it shows changes |
 
 Each page records its kind and a one-line purpose in `<meta>` tags. That's how
 the agent matches later requests to the right page.
