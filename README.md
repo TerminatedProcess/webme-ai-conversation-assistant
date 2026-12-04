@@ -83,8 +83,8 @@ Just ask. In Claude Code you can also run the command directly: `/webme:webme`
 | `webme: mock up the settings screen we discussed` | An HTML/CSS mockup page |
 | `webme: release checklist for v2` | A checklist page, ticked off as you go |
 | *(later, same chat)* `add 2021 to the tax list` | The existing list page is updated, with arrows on the new rows |
-| `webme: retire the cost chart` | Stops reopening it; the file stays |
-| `webme: clean up` | Deletes retired pages' files, after you confirm |
+| `webme: stop opening the cost chart` | Turns its Autoopen off; it stays on the index |
+| `webme: delete the cost chart` | Removes it from the index and deletes the file |
 
 **The first time** the skill runs on a machine, it asks whether to use your
 **default browser or a specific one**, and remembers the answer. Pages open in
@@ -101,24 +101,36 @@ All pages go to **`~/webme/`** (Windows: `%USERPROFILE%\webme`), named
 `webme-<topic>-<purpose>.html`. That's outside your repos, so pages never get
 committed by accident. Your browser choice is saved in `~/webme/.browser`.
 
-### Open list and retiring a page
+### Open list
 
 Each **project** (the directory you start Claude Code in) keeps an **open
-list** in `~/webme/.open/<project-key>.txt`, one page path per line. On
-startup and resume the hook reopens exactly the pages on that list (lines for
-files that no longer exist are dropped), and the agent keeps those pages in
-sync. **Retiring** a page removes its line: it stops reopening, but the file
-stays on disk and moves to the project's retired list. **Cleanup** deletes the
-files of retired pages, only when you ask and confirm.
+list** in `~/webme/.open/<project-key>.txt`, one page path per line (lines for
+files that no longer exist are dropped on startup). The agent keeps every page
+on it in sync. Pages with **Autoopen** off are also listed in
+`<project-key>.noauto.txt` next to it.
 
 ### Index page
 
-When a project has two or more active pages, the first tab is an **index**:
-two lists, **Active** and **Retired**, one link per page with its purpose,
-kind and when it last changed. The index opens the pages itself, so clicking
-a link switches to that page's tab, or reopens it if you closed it. It
-refreshes every 15 seconds and opens newly added pages on its own. Lists from before 1.3.0 (one per conversation) are merged
-into the project list on resume.
+On startup and resume the hook opens the project's **index** (whenever the list
+has a page): one row per page with its purpose, kind and when it last changed.
+The index opens the pages with **Autoopen** on itself, so clicking a row
+switches to that page's tab, or reopens it if you closed it. It refreshes every
+15 seconds and opens newly added pages on its own.
+
+Each row has:
+- an **auto** switch (on by default): off = the page stays on the index, one click away, but doesn't open by itself;
+- a **trash** button: click it, then click **Delete?** within 4 seconds, to remove the page from the list and delete its file.
+
+The switch and the button are saved by a tiny action server,
+`scripts/webme-server.py` (Python 3 standard library, `127.0.0.1`, port 7317 + your uid % 1000; set
+`WEBME_PORT` to change it), which the index builder starts when it isn't
+running. It only accepts requests carrying the random token in
+`~/webme/.server-token`, which only your local index page knows, and only
+deletes `.html` files in `~/webme/` that are on the list. Without Python 3 the
+index still works; its controls show as offline.
+
+Lists from before 1.3.0 (one per conversation) are merged into the project list
+on resume; retired lists from before 1.6.0 come back as pages with Autoopen off.
 
 ### Living pages and snapshot pages
 
@@ -135,7 +147,7 @@ the agent matches later requests to the right page.
 - Pages belong to the **project**, not the conversation: they carry over
   across `/clear`, restarts and new conversations, and the agent keeps
   updating them.
-- A page stays until you **retire** it. Nothing expires.
+- A page stays until you **delete** it. Nothing expires.
 
 ### What a summary page contains
 
@@ -183,7 +195,8 @@ Each page is a self-contained file with no network requests.
 skills/webme/
   SKILL.md               # the skill: the instructions the agent follows
   scripts/open-page.sh   # opens a page in a new window (Linux, macOS, Windows)
-  scripts/make-index.sh  # builds the index page (Active + Retired lists)
+  scripts/make-index.sh  # builds the index page (Autoopen switch + Delete per page)
+  scripts/webme-server.py # localhost action server behind those two controls
 hooks/
   hooks.json             # registers the session-start hook (Claude Code)
   webme-session-start.sh # cleanup on startup/clear; reopen + remind on resume/compact
