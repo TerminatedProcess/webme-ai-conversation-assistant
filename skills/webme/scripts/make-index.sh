@@ -132,7 +132,6 @@ li:hover .del,.del:focus-visible{opacity:1}
 .del.armed span{display:inline}
 .offline .auto,.offline .del{pointer-events:none;opacity:.3}
 .empty{padding:1rem 1.1rem;color:var(--mut);font-size:.9rem}
-footer{margin-top:1.4rem;color:var(--mut);font-size:.78rem;line-height:1.6}
 @media (max-width:560px){.row{flex-direction:column;gap:.4rem}.side{flex-direction:row;align-items:center}}
 </style></head><body data-port="$port" data-token="$(esc "$token")" data-list="$(esc "$list")">
 <div class="shell"><div class="bar">
@@ -145,7 +144,6 @@ footer{margin-top:1.4rem;color:var(--mut);font-size:.78rem;line-height:1.6}
 <ul id="pages">
 ${rows:-<li class="empty">No pages yet. Ask Claude for one with "webme".</li>}
 </ul>
-<footer>Click a page to switch to its tab, or reopen it if you closed it. Pages with <b>auto</b> on open with this list when Claude starts; the others stay one click away.<br>Delete removes the page and its file (click twice). This list refreshes every 15 seconds.</footer>
 </main>
 <script>
 const B = document.body.dataset, API = 'http://127.0.0.1:' + B.port;
