@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""webme action server: lets the file:// index page change the open lists on disk.
+"""webme server: lets the file:// index page change the open lists on disk, and tracks which
+pages are open in a browser (so scripts/show.sh never opens a second copy).
 
 Listens on 127.0.0.1 only (port $WEBME_PORT, default 7317 + uid % 1000). Every request that
 changes anything must carry the token from ~/webme/.server-token; make-index.sh
@@ -7,11 +8,12 @@ writes that token into the index page, which a remote website can't read.
 
   GET  /ping                                         → {"ok": true, "id": <script path:mtime>}
   POST /quit      {token}                            → stop (make-index.sh replaces an outdated server)
-  POST /seen      {token, list}                      → an index page for `list` is open (sent on every load)
-  POST /bye       {token, list}                      → that index page is closing
-  GET  /live?list=<path>                             → {"live": bool}: index seen in the last LIVE seconds
+  POST /page-seen {path}                             → this page (or index) loaded (no token: it only
+  POST /page-bye  {path}                               means "don't open a copy"); sent by every page
+  GET  /live?page=<path>                             → {"live": bool}: page seen in the last LIVE seconds
 
-`webme-server.py --live <list>` exits 0 when that index is open, so the hook doesn't open a second one.
+  webme-server.py --live <path>...    print the paths that are open in a browser right now
+  webme-server.py --inject <page>...  add/refresh the beacon snippet that reports a page as open
   POST /autoopen  {token, list, path, on: bool}      → add/remove path in <key>.noauto.txt
   POST /delete    {token, list, path}                → drop path from the lists, delete the file
 
@@ -35,8 +37,9 @@ TOKEN = ""
 ME = Path(__file__).resolve()
 ID = f"{ME}:{ME.stat().st_mtime_ns}"
 SRV = None
-SEEN = {}  # open-list path → last time its index page loaded
-LIVE = 75  # the index reloads every 15 s; a hidden tab may be throttled to ~1 reload a minute
+SEEN = {}  # page path → last time it loaded in a browser
+LIVE = 75  # pages reload every 15 s; a hidden tab may be throttled to ~1 reload a minute
+BEACON_ID = "webme-beacon"
 
 
 def token():
@@ -86,8 +89,8 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/ping":
             return self.reply(200, {"ok": True, "id": ID})
         if u.path == "/live":
-            lst = urllib.parse.parse_qs(u.query).get("list", [""])[0]
-            return self.reply(200, {"live": time.time() - SEEN.get(lst, 0) < LIVE})
+            page = urllib.parse.parse_qs(u.query).get("page", [""])[0]
+            return self.reply(200, {"live": time.time() - SEEN.get(page, 0) < LIVE})
         self.reply(404, {"error": "not found"})
 
     def do_POST(self):
@@ -98,19 +101,23 @@ class H(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             return self.reply(400, {"error": "bad json"})
+        if self.path in ("/page-seen", "/page-bye"):
+            page = d.get("path") if isinstance(d, dict) else None
+            if not isinstance(page, str) or len(page) > 4096:
+                return self.reply(400, {"error": "bad path"})
+            if self.path == "/page-seen":
+                if len(SEEN) > 1000:
+                    SEEN.clear()
+                SEEN[page] = time.time()
+            else:
+                SEEN.pop(page, None)
+            return self.reply(200, {"ok": True})
         t = d.get("token") if isinstance(d, dict) else None
         if not isinstance(t, str) or not t.isascii() or not secrets.compare_digest(t, TOKEN):
             return self.reply(403, {"error": "bad token"})
         if self.path == "/quit":
             self.reply(200, {"ok": True})
             return threading.Thread(target=SRV.shutdown, daemon=True).start()
-        if self.path in ("/seen", "/bye"):
-            lst = str(d.get("list", ""))
-            if self.path == "/seen":
-                SEEN[lst] = time.time()
-            else:
-                SEEN.pop(lst, None)
-            return self.reply(200, {"ok": True})
         try:
             with LOCK:
                 self.change(d)
@@ -180,21 +187,53 @@ def check():
     sys.exit(0)
 
 
-def live(lst):
-    """Exit 0 when the index page for this open list is open in a browser right now."""
-    q = urllib.parse.urlencode({"list": lst})
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/live?{q}", timeout=1) as r:
-            sys.exit(0 if json.load(r).get("live") is True else 1)
-    except Exception:
-        sys.exit(1)
+def live(pages):
+    """Print the pages that are open in a browser right now (server down → none)."""
+    for p in pages:
+        try:
+            q = urllib.parse.urlencode({"page": p})
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/live?{q}", timeout=1) as r:
+                if json.load(r).get("live") is True:
+                    print(p)
+        except Exception:
+            return
+
+
+def beacon():
+    """Reports the page as open on every load (pages reload every 15 s) and as closed on unload."""
+    return (f'<script id="{BEACON_ID}">/* webme: tells the local webme server this page is open */'
+            f'(()=>{{const u="http://127.0.0.1:{PORT}/",b=JSON.stringify({{path:decodeURIComponent(location.pathname)}}),'
+            's=p=>{try{navigator.sendBeacon(u+p,new Blob([b],{type:"text/plain"}))}catch(e){}};'
+            's("page-seen");addEventListener("pagehide",()=>s("page-bye"))})()</script>')
+
+
+def inject(pages):
+    """Add the beacon before </body> (or replace an outdated one). Keeps the file's mtime, so the
+    index's "updated" time still means a content change."""
+    import re
+    snip = beacon()
+    for p in map(Path, pages):
+        try:
+            html = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if snip in html:
+            continue
+        html = re.sub(r'<script id="' + BEACON_ID + r'">.*?</script>', "", html, flags=re.S)
+        i = html.lower().rfind("</body>")
+        html = html[:i] + snip + html[i:] if i >= 0 else html + snip
+        st = p.stat()
+        p.write_text(html, encoding="utf-8")
+        os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--check"]:
         check()
-    if len(sys.argv) == 3 and sys.argv[1] == "--live":
-        live(sys.argv[2])
+    if sys.argv[1:2] == ["--live"]:
+        sys.exit(live(sys.argv[2:]))
+    if sys.argv[1:2] == ["--inject"]:
+        sys.exit(inject(sys.argv[2:]))
     os.umask(0o077)
     try:
         SRV = ThreadingHTTPServer(("127.0.0.1", PORT), H)

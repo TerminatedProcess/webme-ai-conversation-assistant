@@ -69,22 +69,36 @@ check the page. After the first run, never ask again; read the file. The
 user changes it by saying so, and then you rewrite the file. The resume hook
 reads the same file.
 
-Open each page **once** (it refreshes itself; never re-open it) with the
-script that ships next to this file:
+### Opening pages: three rules
+
+1. A page opens on the **workspace / virtual desktop the user is on now**.
+2. It opens in the default or designated browser (`~/webme/.browser`).
+3. **Never open a copy of a page that's already open** there. An open page
+   reloads itself every 15 s, so updating the file is enough.
+
+`scripts/show.sh` applies all three. It's the **only** way to open pages:
+run it after you **create or update** a page, passing the pages you touched
+(`$f` = the project's open list, below):
 
 ```bash
-bash <this skill's folder>/scripts/open-page.sh <file> [<file> ...]
+bash <this skill's folder>/scripts/show.sh "$f" <page.html> [<page.html> ...]
 ```
 
-It reads `~/webme/.browser` and opens the pages in **one new window**, so the
-page appears on the workspace / virtual desktop the user is on (a new tab
-would join the browser's existing window, wherever that is). It handles
-Linux, macOS and Windows (Git Bash), and finds the executable of the default
-browser so that one gets a new window too. On KDE Plasma 6 it also pulls the
-page's window to the user's current desktop and focuses it, even after a slow
-cold start or a session restore. **Several pages at once (e.g. a
-request that creates more than one): pass them all in one call**, so they
-become tabs of the same new window instead of one window each.
+It rebuilds the index, then opens, in **one new window**, only the pages that
+aren't already open on the current workspace. It prints what it opened
+(nothing = they were already open). Pages with Autoopen off are never opened
+by it. How it knows a page is open: `make-index.sh` adds a small beacon
+script (`id="webme-beacon"`) to every page on the list, which reports the
+page to the local webme server on every load. So **keep that script if you
+rewrite a page** (if you drop it, `show.sh` adds it back). On KDE Plasma it
+also checks that a window on the current desktop shows one of the project's
+pages; elsewhere the beacon alone decides.
+
+`show.sh` uses `scripts/open-page.sh` to open windows: one new window (so it
+lands on the current desktop, not in the browser's existing window), several
+pages as tabs of it, on Linux, macOS and Windows (Git Bash). On KDE Plasma 6
+it also pulls the window to the current desktop and focuses it. Don't call
+`open-page.sh` yourself.
 
 Never kill a running browser to open a page. A tab the user opened is outside
 Claude's tab group, so Claude can't see or switch to it.
@@ -105,12 +119,10 @@ Claude's tab group, so Claude can't see or switch to it.
    - `<meta http-equiv="refresh" content="15">`.
 3. **Build it from the whole conversation so far** (living), or from the
    data the request names (snapshot).
-4. **Add it to the open list** and rebuild the index (next section).
-5. **Open it once**, by the number of pages on the list now:
-   - **1:** open the **index page** (it opens the page as a tab).
-   - **2 or more:** open nothing. The index is already open and opens the
-     new page itself on its next refresh (≤15 s). If the user says it didn't
-     appear (they closed the index), open the index.
+4. **Add it to the open list** (next section).
+5. **Show it:** `bash <this skill's folder>/scripts/show.sh "$f" <page>`. Do
+   this after every update too; it opens nothing when the page is already
+   open on the user's workspace.
 
 ## The open list: which pages are live
 
@@ -128,16 +140,16 @@ f=~/webme/.open/$(printf %s "$PWD" | tr -c 'A-Za-z0-9._-' _).txt   # printf, not
 
 Next to it, **`${f%.txt}.noauto.txt`** lists the pages whose **Autoopen** is
 off, the same way. Every page on the open list is live (keep it in sync);
-Autoopen only decides whether the index opens it by itself.
+Autoopen only decides whether `show.sh` opens it (at session start, or after an update).
 
 **Index page.** `~/webme/.index/<key>.html` shows every page of the project,
-one row each, and is the first tab whenever the list has a page. It opens the
-Autoopen pages itself, so clicking a row switches to that page's tab, or
-reopens it if the user closed it. Each row has an **auto** switch and a
+one row each; clicking a row opens that page. It opens nothing by itself.
+Each row has an **auto** switch and a
 **Delete** button (two clicks); both are saved by `scripts/webme-server.py`, a
 localhost action server the index builder starts. The user may toggle or
 delete pages there between turns: trust the list files, not your memory of
-them. **After every change to either list, rebuild it** (it prints its path):
+them. **After every change to either list, rebuild it** (it prints its path;
+`show.sh` does this for you):
 
 ```bash
 bash <this skill's folder>/scripts/make-index.sh "$f"
@@ -190,8 +202,9 @@ webme pages live as long as they're on the project's open list: across
 The session-start hook (`hooks/webme-session-start.sh`, installed with the
 Claude Code plugin; other agents can run it from their own session-start
 hook, or go without it):
-- **startup / resume:** opens the project's index in a new window (it opens
-  the Autoopen pages as tabs, living and snapshot), and injects
+- **startup / resume:** runs `show.sh`, which opens the project's index and
+  its Autoopen pages (living and snapshot) in one new window, skipping any
+  already open on the current workspace. Then it injects
   "webme is ACTIVE, pages: …" plus the open-list path.
 - **clear / compact:** injects the same reminder only; the pages are still open.
 - Lines whose files no longer exist are dropped from the list. Nothing is

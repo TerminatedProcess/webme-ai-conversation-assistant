@@ -111,23 +111,40 @@ on it in sync. Pages with **Autoopen** off are also listed in
 
 ### Index page
 
-On startup and resume the hook opens the project's **index** (whenever the list
-has a page): one row per page with its purpose, kind and when it last changed.
-The index opens the pages with **Autoopen** on itself, so clicking a row
-switches to that page's tab, or reopens it if you closed it. It refreshes every
-15 seconds and opens newly added pages on its own.
+Each project has an **index** page: one row per page with its purpose, kind
+and when it last changed. Click a row to open that page. It refreshes every 15
+seconds.
+
+### When pages open
+
+Three rules:
+
+1. A page opens on the **workspace / virtual desktop you're on**.
+2. It opens in your default browser, or the one you chose (`~/webme/.browser`).
+3. A page that's **already open there is never opened again**; it just
+   refreshes with the new content.
+
+On startup and resume, the hook opens the index and every page with
+**Autoopen** on, in one new window. After creating or updating a page, the
+agent opens it the same way. Pages already open on your current workspace are
+skipped. All of this goes through `scripts/show.sh`. Each page carries a tiny
+beacon script that tells the local webme server (below) it's open. On KDE
+Plasma, `show.sh` also checks that one of the project's pages is in a window
+on your current desktop; elsewhere the beacon alone decides.
 
 Each row has:
-- an **auto** switch (on by default): off = the page stays on the index, one click away, but doesn't open by itself;
+- an **auto** switch (on by default): off = the page stays on the index, one click away, but is never opened for you;
 - a **trash** button: click it, then click **Delete?** within 4 seconds, to remove the page from the list and delete its file.
 
-The switch and the button are saved by a tiny action server,
+The switch and the button are saved by a tiny local server,
 `scripts/webme-server.py` (Python 3 standard library, `127.0.0.1`, port 7317 + your uid % 1000; set
 `WEBME_PORT` to change it), which the index builder starts when it isn't
 running. It only accepts requests carrying the random token in
 `~/webme/.server-token`, which only your local index page knows, and only
-deletes `.html` files in `~/webme/` that are on the list. Without Python 3 the
-index still works; its controls show as offline.
+deletes `.html` files in `~/webme/` that are on the list. The pages' "I'm open"
+reports need no token; all they can do is stop a page being opened twice.
+Without Python 3 the index still works; its controls show as offline, and
+pages are opened without the "already open" check.
 
 Lists from before 1.3.0 (one per conversation) are merged into the project list
 on resume; retired lists from before 1.6.0 come back as pages with Autoopen off.
@@ -194,15 +211,20 @@ Each page is a self-contained file with no network requests.
   marketplace.json       # lets this repo act as its own plugin marketplace
 skills/webme/
   SKILL.md               # the skill: the instructions the agent follows
-  scripts/open-page.sh   # opens a page in a new window (Linux, macOS, Windows)
+  scripts/show.sh        # opens pages not already open on this workspace (the one entry point)
+  scripts/open-page.sh   # opens pages in one new window (Linux, macOS, Windows)
   scripts/make-index.sh  # builds the index page (Autoopen switch + Delete per page)
-  scripts/webme-server.py # localhost action server behind those two controls
+  scripts/webme-server.py # localhost server: index controls + which pages are open
 hooks/
   hooks.json             # registers the session-start hook (Claude Code)
   webme-session-start.sh # cleanup on startup/clear; reopen + remind on resume/compact
 examples/                # a sample page
 docs/screenshot.png
 ```
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version, including bug fixes.
 
 ## Contributing
 

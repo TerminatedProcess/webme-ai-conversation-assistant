@@ -6,8 +6,8 @@
 # Pages with Autoopen off are listed in <key>.noauto.txt next to it. Nothing is ever deleted or expired
 # by this hook. Index page: ~/webme/.index/<key>.html, rebuilt on every event by scripts/make-index.sh
 # (which also starts scripts/webme-server.py, the action server behind its Autoopen/Delete controls).
-# startup / resume → open the index (whenever the list has a page); it opens the Autoopen pages itself
-#                    as tabs (so its links switch to them). Then remind Claude.
+# startup / resume → scripts/show.sh opens the index and the Autoopen pages in one new window,
+#                    skipping any already open on this workspace. Then remind Claude.
 # clear / compact  → remind only (the pages are still open in the browser).
 command -v jq >/dev/null || exit 0          # needs jq; without it, do nothing
 [[ "$CLAUDE_CODE_REMOTE" == "true" ]] && exit 0   # cloud session: no local browser
@@ -60,16 +60,14 @@ for p in "${pages[@]}"; do
 done
 scripts="${CLAUDE_PLUGIN_ROOT:-$(dirname "$0")/..}/skills/webme/scripts"
 index=$(bash "$scripts/make-index.sh" "$openlist")
-# Skip when this project's index is already open in the browser (it reports in on every load):
-# opening another would open every Autoopen page a second time.
-if [[ "$source" == startup || "$source" == resume ]] &&
-   ! { command -v python3 >/dev/null && python3 "$scripts/webme-server.py" --live "$openlist"; }; then
-  bash "$scripts/open-page.sh" "$index"
+# Open the index and the Autoopen pages, except those already open on this workspace (show.sh).
+if [[ "$source" == startup || "$source" == resume ]]; then
+  bash "$scripts/show.sh" "$openlist" >/dev/null
 fi
 
 jq -n --arg l "$list" --arg f "$openlist" --arg i "$index" --arg s "$scripts" '{
   hookSpecificOutput: {
     hookEventName: "SessionStart",
-    additionalContext: ("webme is ACTIVE for this project. Pages (the index opens them in the browser; do not reopen):\n" + $l + "Open list: " + $f + " (new page = append its path; stop auto-opening = add the path to the .noauto.txt list next to it; delete only when the user asks). After any list change run: bash " + $s + "/make-index.sh " + $f + " (rebuilds the index page " + $i + ").\nThese pages carry over across /clear and new conversations: continue them. Keep living pages updated every turn per the webme skill (clear old chg markers, mark new changes with class chg); keep all pages on the list in sync: when data changes, update every page that shows it, snapshots included. For a new webme request, decide per the skill whether it adds to one of these or starts a new page.")
+    additionalContext: ("webme is ACTIVE for this project. Pages (already shown in the browser where needed):\n" + $l + "Open list: " + $f + " (new page = append its path; stop auto-opening = add the path to the .noauto.txt list next to it; delete only when the user asks). After creating or updating a page run: bash " + $s + "/show.sh " + $f + " <page> (opens it unless it is already open on this workspace; never open pages any other way). After any other list change run: bash " + $s + "/make-index.sh " + $f + " (rebuilds the index page " + $i + ").\nThese pages carry over across /clear and new conversations: continue them. Keep living pages updated every turn per the webme skill (clear old chg markers, mark new changes with class chg); keep all pages on the list in sync: when data changes, update every page that shows it, snapshots included. For a new webme request, decide per the skill whether it adds to one of these or starts a new page.")
   }
 }'

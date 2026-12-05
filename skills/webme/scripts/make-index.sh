@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Build the project's webme index page: one row per page on the open list.
-# The index opens the pages marked Autoopen itself (window.open with a name per page), so
-# its links switch to a page's tab when it is open and reopen it when it was closed.
-# On later refreshes it opens only pages added since (e.g. a new page).
+# The index is a list: it opens nothing itself (scripts/show.sh opens pages). It also adds the
+# beacon snippet to every page on the list, so the server knows which pages are open.
 # Each row has an Autoopen switch and a Delete button; they talk to webme-server.py
 # (127.0.0.1:$WEBME_PORT), which this script starts when it isn't running.
 #
@@ -44,10 +43,11 @@ esc() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g' <<<"$1"; }
 meta() { grep -o "name=\"$2\" content=\"[^\"]*\"" "$1" 2>/dev/null | head -1 | sed 's/.*content="//; s/"$//'; }
 url() { local p=$1; p=${p//%/%25}; p=${p// /%20}; p=${p//#/%23}; p=${p//\"/%22}; p=${p//</%3C}; p=${p//>/%3E}; p=${p//\'/%27}; p=${p//&/%26}; printf 'file://%s' "$p"; }
 
-n=0; nauto=0; rows=""
+n=0; nauto=0; rows=""; pages=()
 if [[ -f $list ]]; then
   while IFS= read -r f; do
     [[ -n $f && -f $f ]] || continue
+    pages+=("$f")
     n=$((n+1))
     auto=1; grep -qxF "$f" "$noauto" 2>/dev/null && auto=0
     nauto=$((nauto+auto))
@@ -62,11 +62,14 @@ if [[ -f $list ]]; then
   done < <(awk '!seen[$0]++' "$list")
 fi
 
+# Beacon in every page (keeps their mtimes), so show.sh can tell which are open.
+(( ${#pages[@]} )) && command -v python3 >/dev/null && python3 "$here/webme-server.py" --inject "${pages[@]}"
+
 proj=$(esc "$key"); proj=${proj#_}; proj=/${proj//_//}   # best-effort readable project path
 cat >"$out" <<EOF
 <!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>webme · $n page$( ((n==1)) || echo s)</title>
+<title>webme · ${proj##*/} · $n page$( ((n==1)) || echo s)</title>
 <style>
 :root{color-scheme:light dark;
   --ground:#f7f5f0;--surface:#fff;--line:#e4dfd3;--ink:#1d1b16;--mut:#5f5a4f;
@@ -93,7 +96,7 @@ h1 span{color:var(--acc)}
 main{max-width:880px;margin:0 auto;padding:1.6rem 1.25rem 3rem}
 .banner{display:none;margin:0 0 1rem;padding:.6rem .9rem;border:1px solid var(--acc-line);background:var(--acc-tint);border-radius:8px;font-size:.85rem;color:var(--ink)}
 .banner code{font:.78rem ui-monospace,monospace;overflow-wrap:anywhere}
-.offline .banner.off,.blocked .banner.pop{display:block}
+.offline .banner.off{display:block}
 ul{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgba(40,30,10,.05),0 4px 14px rgba(40,30,10,.04)}
 li{display:flex;align-items:stretch;transition:opacity .25s,background .15s}
 li+li{border-top:1px solid var(--line)}
@@ -139,7 +142,6 @@ li:hover .del,.del:focus-visible{opacity:1}
   <div class="counts"><div><b id="n">$n</b>pages</div><div><b id="na">$nauto</b>autoopen</div></div>
 </div></div>
 <main>
-<div class="banner pop">Your browser blocked this list from opening <b id="nb"></b>. Allow pop-ups for this page (the icon at the right of the address bar), or click a row to open it.</div>
 <div class="banner off">Controls offline: the webme server isn't running, so Autoopen and Delete can't save. It starts with the next Claude session, or run <code>python3 $(esc "$here")/webme-server.py &amp;</code></div>
 <ul id="pages">
 ${rows:-<li class="empty">No pages yet. Ask Claude for one with "webme".</li>}
@@ -147,19 +149,6 @@ ${rows:-<li class="empty">No pages yet. Ask Claude for one with "webme".</li>}
 </main>
 <script>
 const B = document.body.dataset, API = 'http://127.0.0.1:' + B.port;
-// Open each Autoopen page once per index tab (remembered across refreshes).
-const seen = new Set(JSON.parse(sessionStorage.getItem('webme-opened') || '[]'));
-let opened = 0, blocked = 0;
-for (const a of document.querySelectorAll('a.row[data-auto="1"]')) {
-  if (seen.has(a.dataset.name)) continue;
-  if (window.open(a.href, a.dataset.name)) { seen.add(a.dataset.name); opened++; } else blocked++;
-}
-if (blocked) {
-  document.getElementById('nb').textContent = blocked + (blocked == 1 ? ' page' : ' pages');
-  document.body.classList.add('blocked');
-}
-sessionStorage.setItem('webme-opened', JSON.stringify([...seen]));
-if (opened) setTimeout(() => window.focus(), 300);
 // Relative times.
 const now = Date.now() / 1000;
 for (const r of document.querySelectorAll('a.row')) {
@@ -174,14 +163,12 @@ let busy = 0;
 setInterval(() => { if (!busy && !document.querySelector('.del.armed')) location.reload(); }, 15000);
 // Controls: talk to webme-server.py.
 const offline = () => document.body.classList.add('offline');
-// Tell the server this index is open (so a new Claude session doesn't open a second one), and when it closes.
-const hello = JSON.stringify({ token: B.token, list: B.list });
+// Tell the server this index is open (so show.sh doesn't open a second one), and when it closes.
+const me = JSON.stringify({ path: decodeURIComponent(location.pathname) });
+fetch(API + '/page-seen', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: me })
+  .then(r => r.ok || offline()).catch(offline);
+addEventListener('pagehide', () => navigator.sendBeacon(API + '/page-bye', new Blob([me], { type: 'text/plain' })));
 if (!B.token) offline();
-else {
-  fetch(API + '/seen', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: hello })
-    .then(r => r.ok || offline()).catch(offline);
-  addEventListener('pagehide', () => navigator.sendBeacon(API + '/bye', hello));
-}
 async function post(path, page, extra) {
   busy++;
   try {

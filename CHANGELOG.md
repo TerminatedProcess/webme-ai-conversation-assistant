@@ -1,0 +1,74 @@
+# Changelog
+
+All notable changes to webme. Versions follow the plugin's `version` in `.claude-plugin/plugin.json`.
+
+## 1.7.0 (2026-12-05)
+
+### Fixed
+- **A new page never opened when the index tab was closed** ([#1](https://github.com/TerminatedProcess/webme-ai-conversation-assistant/issues/1)).
+  The skill told the agent to "open nothing" when a project had 2+ pages, assuming the index
+  was open and would open the page itself.
+- **Opening a second index opened every page again.** The index remembered the pages it had
+  opened in `sessionStorage`, which is per tab.
+
+### Changed
+- Pages now open by three rules: on the **current workspace**, in the **default or chosen
+  browser**, and **never as a second copy** of a page already open there.
+- New `scripts/show.sh`: the one entry point for opening pages. The agent runs it after
+  creating or updating a page, and the session-start hook runs it on startup/resume.
+- Every page on a project's list gets a small beacon script (`id="webme-beacon"`, added by
+  `make-index.sh` without changing the file's timestamp) that reports the page as open to
+  the local webme server. On KDE Plasma, `show.sh` also checks that one of the project's
+  pages is in a window on the current desktop.
+- The index is now a plain list: it no longer opens pages itself. Its `<title>` names the
+  project, so windows of different projects can be told apart.
+- Server: new `/page-seen`, `/page-bye` and `/live?page=` endpoints; `/seen`, `/bye`,
+  `/live?list=` from 1.6.0 removed.
+
+## 1.6.1 (2026-12-03)
+- Index: dropped the help-text footer.
+
+## 1.6.0 (2026-12-03)
+### Added
+- Index rows get an **Autoopen** switch and a **Delete** button, saved by a small localhost
+  server (`scripts/webme-server.py`, token-protected). Autoopen off replaces "retired";
+  pre-1.6 retired lists migrate automatically.
+- Banner on the index when the browser blocks it from opening pages (removed again in 1.7.0).
+
+### Fixed
+- An outdated webme server (from an older plugin version or an edited script) kept running
+  after an update; it's now replaced automatically.
+- Reopening Claude opened a second index window when one was already open.
+- The SKILL.md snippet for a project's list path used `pwd`, whose trailing newline became
+  `_`, so the session-start hook never found those lists. Fixed, and such lists are merged
+  into the right one automatically.
+
+## 1.5.0 (2026-11-30)
+- Pages can hold anything the agent can generate, not just summaries: diagrams, reports,
+  explainers, checklists, mockups, code walkthroughs.
+
+## 1.4.1 (2026-11-30)
+- KDE Plasma 6: the page's window is pulled to the current desktop and focused; the browser
+  launch is fully detached.
+
+## 1.4.0 (2026-11-27)
+- Index page (Active + Retired) opens first when there are 2+ pages; its links switch to the
+  page's tab.
+
+## 1.3.0 (2026-11-27)
+- Pages belong to the project, persist across `/clear`, and never expire; cleanup on request.
+
+## 1.2.0 (2026-11-27)
+- Several pages open as tabs of one new window.
+
+## 1.1.0 (2026-11-26)
+- Per-conversation open list; retire a page without deleting it.
+
+## 1.0.2 (2026-11-26)
+- Resume reopens every page of the conversation, snapshots included.
+
+## 1.0.1 (2026-11-26)
+- Pages open in a new window, so they land on the current workspace.
+
+## 1.0.0 (2026-11-26)
+- First release: live web pages that summarize your AI coding conversation.
