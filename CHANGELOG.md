@@ -2,6 +2,17 @@
 
 All notable changes to webme. Versions follow the plugin's `version` in `.claude-plugin/plugin.json`.
 
+## 1.7.1 (2026-12-05)
+
+### Fixed
+- **A page opened on whatever desktop you were looking at, not the Claude session's**
+  ([#2](https://github.com/TerminatedProcess/webme-ai-conversation-assistant/issues/2)). With
+  several sessions on several KDE desktops, a page updated by one session popped up in the
+  middle of another session's work. Pages now open on, and are looked for on, the desktop
+  holding the owning session's terminal window (found by walking the Claude process's parent
+  pids to a window; new `scripts/kde-lib.sh`). The page's window gets focus only if you're on
+  that desktop. Outside KDE nothing changes.
+
 ## 1.7.0 (2026-12-05)
 
 ### Fixed

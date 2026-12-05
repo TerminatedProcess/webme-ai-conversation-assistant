@@ -88,10 +88,10 @@ Just ask. In Claude Code you can also run the command directly: `/webme:webme`
 
 **The first time** the skill runs on a machine, it asks whether to use your
 **default browser or a specific one**, and remembers the answer. Pages open in
-a **new browser window** (several at once share it, one tab each), so they appear on the workspace / virtual desktop
-you're working on, not wherever your browser's other window happens to be. On KDE Plasma 6
-the page's window is also pulled to your current desktop and focused, even when the browser
-was cold-started or restored its last session.
+a **new browser window** (several at once share it, one tab each), not in your browser's
+existing window wherever that is. On KDE Plasma 6 the window is moved to the desktop of the
+Claude session the page belongs to, even when the browser was cold-started or restored its
+last session, and focused only if you're on that desktop.
 
 ## How it works
 
@@ -119,18 +119,20 @@ seconds.
 
 Three rules:
 
-1. A page opens on the **workspace / virtual desktop you're on**.
+1. A page opens on the **workspace / virtual desktop of the Claude session it
+   belongs to** (the one with that session's terminal), even if you're busy on
+   another desktop at the time.
 2. It opens in your default browser, or the one you chose (`~/webme/.browser`).
 3. A page that's **already open there is never opened again**; it just
    refreshes with the new content.
 
 On startup and resume, the hook opens the index and every page with
 **Autoopen** on, in one new window. After creating or updating a page, the
-agent opens it the same way. Pages already open on your current workspace are
+agent opens it the same way. Pages already open on that workspace are
 skipped. All of this goes through `scripts/show.sh`. Each page carries a tiny
 beacon script that tells the local webme server (below) it's open. On KDE
 Plasma, `show.sh` also checks that one of the project's pages is in a window
-on your current desktop; elsewhere the beacon alone decides.
+on the session's desktop; elsewhere the beacon alone decides.
 
 Each row has:
 - an **auto** switch (on by default): off = the page stays on the index, one click away, but is never opened for you;

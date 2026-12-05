@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Show webme pages: open the ones that aren't already open on the current workspace.
+# Show webme pages: open the ones that aren't already open on the Claude session's workspace.
 # The one entry point for opening pages. Claude runs it after creating or updating pages; the
 # session-start hook runs it with no pages (= the project's index + its Autoopen pages).
 #
 # Usage: show.sh <open-list.txt> [<page.html> ...]     → prints the pages it opened
 #
 # Rules:
-#  1. Open on the current workspace: open-page.sh opens one new window there (on KDE Plasma it
-#     also pulls the window to the current desktop).
+#  1. Open on the session's workspace: the desktop holding this Claude session's terminal window
+#     (KDE Plasma; see kde-lib.sh), which may not be the one the user is looking at. open-page.sh
+#     opens one new window and moves it there. Elsewhere: the current workspace.
 #  2. Open in the default or designated browser (~/webme/.browser, read by open-page.sh).
 #  3. Never open a second copy. A page counts as open when it reported in to webme-server in
 #     the last 75 s (every page carries a beacon; pages reload every 15 s) AND, on KDE Plasma,
-#     a window on the current desktop shows one of this project's pages or its index (a caption
+#     a window on the session's desktop shows one of this project's pages or its index (a caption
 #     shows only the active tab, so any of them means "this project's window is here").
 #     Elsewhere, liveness alone decides. Without python3 nothing can be checked: it opens.
 # Pages with Autoopen off are never opened by this script; the index is always a candidate.
@@ -36,15 +37,16 @@ for p in "${cands[@]}"; do
 done
 (( ${#want[@]} )) || exit 0
 
-# KDE Plasma: captions of the normal windows on the current desktop. KWin scripts can't
+# KDE Plasma: captions of the normal windows on the session's desktop. KWin scripts can't
 # return values, so the script print()s them with a unique tag and we read the journal.
+source "$here/kde-lib.sh"
 kde_here() {
   local q; q=$(command -v qdbus6 || command -v qdbus) || return 1
   [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && command -v journalctl >/dev/null || return 1
   local tag="webme-here-$$-$RANDOM" js id out="" i
   js="${TMPDIR:-/tmp}/$tag.js"
-  cat >"$js" <<EOF
-const cur = workspace.currentDesktop;
+  { webme_kwin_target_js "${PWD##*/}"; cat <<EOF
+const cur = target();
 for (const w of workspace.windowList()) {
   if (!w.normalWindow) continue;
   if (w.desktops.length && !w.desktops.includes(cur)) continue;
@@ -52,6 +54,7 @@ for (const w of workspace.windowList()) {
 }
 print("$tag-end");
 EOF
+  } >"$js"
   id=$("$q" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$js" "$tag" 2>/dev/null) || { rm -f "$js"; return 1; }
   "$q" org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null 2>&1
   for i in $(seq 20); do

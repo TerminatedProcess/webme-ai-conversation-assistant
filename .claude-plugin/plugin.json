@@ -1,6 +1,6 @@
 {
   "name": "webme",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Live, auto-refreshing local web pages for your AI coding conversation: anything Claude can generate (running summaries, charts, diagrams, reports, comparisons, checklists, explainers, mockups), kept in sync every turn with arrows on what changed.",
   "author": {
     "name": "TerminatedProcess",
