@@ -129,7 +129,9 @@ Three rules:
 On startup and resume, the hook opens the index and every page with
 **Autoopen** on, in one new window. After creating or updating a page, the
 agent opens it the same way. Pages already open on that workspace are
-skipped. All of this goes through `scripts/show.sh`. Each page carries a tiny
+skipped. On KDE Plasma, if you're on that desktop and a browser window there
+already shows the project's index or one of its pages, new pages open as tabs
+in that window rather than a new one. All of this goes through `scripts/show.sh`. Each page carries a tiny
 beacon script that tells the local webme server (below) it's open. On KDE
 Plasma, `show.sh` also checks that one of the project's pages is in a window
 on the session's desktop; elsewhere the beacon alone decides.
@@ -214,7 +216,7 @@ Each page is a self-contained file with no network requests.
 skills/webme/
   SKILL.md               # the skill: the instructions the agent follows
   scripts/show.sh        # opens pages not already open on this workspace (the one entry point)
-  scripts/open-page.sh   # opens pages in one new window (Linux, macOS, Windows)
+  scripts/open-page.sh   # opens pages in one new window, or the project's window (Linux, macOS, Windows)
   scripts/make-index.sh  # builds the index page (Autoopen switch + Delete per page)
   scripts/webme-server.py # localhost server: index controls + which pages are open
 hooks/

@@ -37,13 +37,10 @@ for p in "${cands[@]}"; do
 done
 (( ${#want[@]} )) || exit 0
 
-# KDE Plasma: captions of the normal windows on the session's desktop. KWin scripts can't
-# return values, so the script print()s them with a unique tag and we read the journal.
+# KDE Plasma: captions of the normal windows on the session's desktop (kde-lib.sh).
 source "$here/kde-lib.sh"
 kde_here() {
-  local q; q=$(command -v qdbus6 || command -v qdbus) || return 1
-  [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && command -v journalctl >/dev/null || return 1
-  local tag="webme-here-$$-$RANDOM" js id out="" i
+  local tag="webme-here-$$-$RANDOM" js
   js="${TMPDIR:-/tmp}/$tag.js"
   { webme_kwin_target_js "${PWD##*/}"; cat <<EOF
 const cur = target();
@@ -55,17 +52,7 @@ for (const w of workspace.windowList()) {
 print("$tag-end");
 EOF
   } >"$js"
-  id=$("$q" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$js" "$tag" 2>/dev/null) || { rm -f "$js"; return 1; }
-  "$q" org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null 2>&1
-  for i in $(seq 20); do
-    out=$(journalctl --user -b --since -30s -o cat 2>/dev/null | grep -F "$tag")
-    grep -qF "$tag-end" <<<"$out" && break
-    sleep 0.1
-  done
-  "$q" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$tag" >/dev/null 2>&1
-  rm -f "$js"
-  grep -qF "$tag-end" <<<"$out" || return 1
-  sed -n "s/^.*$tag|//p" <<<"$out"
+  webme_kwin_query "$tag" "$js"
 }
 
 live=""
@@ -73,9 +60,7 @@ command -v python3 >/dev/null && live=$(python3 "$here/webme-server.py" --live "
 here_ok=1
 if [[ -n $live ]] && captions=$(kde_here); then
   here_ok=0
-  title() { grep -o -m1 '<title>[^<]*</title>' "$1" 2>/dev/null | sed 's/<[^>]*>//g'; }
-  titles=("$(title "$index")")
-  [[ -f $list ]] && while IFS= read -r f; do [[ -f $f ]] && titles+=("$(title "$f")"); done < <(awk 1 "$list")
+  mapfile -t titles < <(webme_project_titles "$list" "$index")
   while IFS= read -r c; do
     for t in "${titles[@]}"; do [[ -n $t && $c == "$t"* ]] && { here_ok=1; break 2; }; done
   done <<<"$captions"
@@ -87,5 +72,6 @@ for p in "${want[@]}"; do
   open+=("$p")
 done
 (( ${#open[@]} )) || exit 0
-bash "$here/open-page.sh" "${open[@]}"
+# The list and index let open-page.sh find this project's window and add tabs to it.
+WEBME_LIST=$list WEBME_INDEX=$index bash "$here/open-page.sh" "${open[@]}"
 printf '%s\n' "${open[@]}"

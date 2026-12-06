@@ -101,8 +101,10 @@ lands on a desktop of its own, not in the browser's existing window), several
 pages as tabs of it, on Linux, macOS and Windows (Git Bash). On KDE Plasma 6
 it also moves the window to the session's desktop (found from the terminal
 window of the Claude process, `scripts/kde-lib.sh`), and focuses it only if
-the user is on that desktop. Don't call
-`open-page.sh` yourself.
+the user is on that desktop. Exception on KDE: if the user is on the session's
+desktop and a window of the browser there already shows the project's index
+or one of its pages, the new pages open as tabs in that window instead. Don't
+call `open-page.sh` yourself.
 
 Never kill a running browser to open a page. A tab the user opened is outside
 Claude's tab group, so Claude can't see or switch to it.

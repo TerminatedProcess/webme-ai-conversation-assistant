@@ -2,6 +2,28 @@
 
 All notable changes to webme. Versions follow the plugin's `version` in `.claude-plugin/plugin.json`.
 
+## 1.8.0 (2026-12-06)
+
+### Changed
+- **New pages join the project's existing window instead of opening another**
+  ([#3](https://github.com/TerminatedProcess/webme-ai-conversation-assistant/issues/3)). On KDE
+  Plasma, when you're on the Claude session's desktop and a window of the browser there already
+  shows the project's index or one of its pages, `open-page.sh` activates that window and opens
+  the pages as tabs in it. Otherwise (another desktop on screen, no such window, not KDE, or
+  `open-page.sh` run without `show.sh`) it opens one new window as before. Activating a window
+  on a desktop you're not looking at would switch you to it, so that case keeps the new window.
+
+### Fixed
+- **The index counted as "not open here" for 15 s after a page was added.** Its title ends in
+  the page count, which changes as pages are added, while the open tab still shows the old one
+  until it reloads. Windows are now matched on the title without the count.
+- **A page whose title has `&`, `<`, `>` or quotes was never recognised as open on KDE.** The
+  `<title>` source holds `&amp;`, the window caption shows `&`. Titles are now decoded first.
+
+### Internal
+- `kde-lib.sh` gains `webme_kwin_query` (run a KWin script and read its tagged `print()` lines
+  from the journal; was inline in `show.sh`) and `webme_project_titles`.
+
 ## 1.7.1 (2026-12-05)
 
 ### Fixed

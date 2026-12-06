@@ -39,3 +39,42 @@ function target() {
 }
 EOF
 }
+
+# Run a KWin script and print what it reports. KWin scripts can't return values, so the
+# script print()s lines tagged "$1|…" plus a final "$1-end", and we read them back from the
+# journal. $1 = unique tag, $2 = the script file (deleted afterwards). Returns 1 when KDE,
+# qdbus or journalctl is missing, or the script never finished.
+webme_kwin_query() {
+  local tag=$1 js=$2 q id out="" i
+  q=$(command -v qdbus6 || command -v qdbus) || { rm -f "$js"; return 1; }
+  [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && command -v journalctl >/dev/null || { rm -f "$js"; return 1; }
+  id=$("$q" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$js" "$tag" 2>/dev/null) || { rm -f "$js"; return 1; }
+  "$q" org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null 2>&1
+  for i in $(seq 20); do
+    out=$(journalctl --user -b --since -30s -o cat 2>/dev/null | grep -F "$tag")
+    grep -qF "$tag-end" <<<"$out" && break
+    sleep 0.1
+  done
+  "$q" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$tag" >/dev/null 2>&1
+  rm -f "$js"
+  grep -qF "$tag-end" <<<"$out" || return 1
+  sed -n "s/^.*$tag|//p" <<<"$out"
+}
+
+# Caption prefixes that mark a window as this project's webme window: the index's title
+# without its " · N pages" tail (the count changes as pages are added, and an open tab
+# shows the old count until it reloads), plus each listed page's title. One per line.
+# Common HTML entities are decoded: a caption shows "&", the <title> source says "&amp;".
+# $1 = open-list file, $2 = index page.
+webme_project_titles() {
+  local list=$1 index=$2 t f
+  t=$(grep -o -m1 '<title>[^<]*</title>' "$index" 2>/dev/null | sed 's/<[^>]*>//g; s/ · [0-9]* pages\{0,1\}$/ · /' | webme_unentity)
+  [[ -n $t ]] && printf '%s\n' "$t"
+  [[ -f $list ]] || return 0
+  while IFS= read -r f; do
+    [[ -f $f ]] || continue
+    t=$(grep -o -m1 '<title>[^<]*</title>' "$f" 2>/dev/null | sed 's/<[^>]*>//g' | webme_unentity)
+    [[ -n $t ]] && printf '%s\n' "$t"
+  done < <(awk 1 "$list")
+}
+webme_unentity() { sed 's/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&#39;/'"'"'/g; s/&#x27;/'"'"'/g; s/&amp;/\&/g'; }
