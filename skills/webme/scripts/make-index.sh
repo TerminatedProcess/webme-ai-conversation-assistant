@@ -133,13 +133,19 @@ li:hover .del,.del:focus-visible{opacity:1}
 .del span{display:none}
 .del.armed{opacity:1;color:var(--bad-ink);background:var(--bad);border-color:var(--bad)}
 .del.armed span{display:inline}
-.offline .auto,.offline .del{pointer-events:none;opacity:.3}
+.openall{display:flex;align-items:center;gap:.4rem;height:36px;padding:0 .9rem;border:1px solid var(--acc);border-radius:8px;background:var(--acc);color:var(--bad-ink);font:650 .85rem system-ui,sans-serif;cursor:pointer}
+.openall:hover{filter:brightness(1.08)}
+.openall:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.openall:disabled{opacity:.55;cursor:default}
+.right{display:flex;align-items:center;gap:1.2rem}
+.offline .auto,.offline .del,.offline .openall{pointer-events:none;opacity:.3}
 .empty{padding:1rem 1.1rem;color:var(--mut);font-size:.9rem}
 @media (max-width:560px){.row{flex-direction:column;gap:.4rem}.side{flex-direction:row;align-items:center}}
 </style></head><body data-port="$port" data-token="$(esc "$token")" data-list="$(esc "$list")">
 <div class="shell"><div class="bar">
   <div><h1><span>webme</span> pages</h1><div class="proj">$proj</div></div>
-  <div class="counts"><div><b id="n">$n</b>pages</div><div><b id="na">$nauto</b>autoopen</div></div>
+  <div class="right"><div class="counts"><div><b id="n">$n</b>pages</div><div><b id="na">$nauto</b>autoopen</div></div>
+  $( ((n)) && echo '<button class="openall" id="openall" type="button" title="Open every page on this list that is not open here yet, as tabs">Open All</button>')</div>
 </div></div>
 <main>
 <div class="banner off">Controls offline: the webme server isn't running, so Autoopen and Delete can't save. It starts with the next Claude session, or run <code>python3 $(esc "$here")/webme-server.py &amp;</code></div>
@@ -183,6 +189,12 @@ const count = () => {
   document.getElementById('n').textContent = document.querySelectorAll('li[data-path]:not(.gone)').length;
   document.getElementById('na').textContent = document.querySelectorAll('li[data-path]:not(.gone) .auto input:checked').length;
 };
+const oa = document.getElementById('openall');
+if (oa) oa.addEventListener('click', async () => {
+  oa.disabled = true; oa.textContent = 'Opening…';
+  await post('/open-all', '');
+  setTimeout(() => { oa.disabled = false; oa.textContent = 'Open All'; }, 3000);
+});
 for (const li of document.querySelectorAll('li[data-path]')) {
   const box = li.querySelector('.auto input'), del = li.querySelector('.del');
   box.addEventListener('change', async () => {

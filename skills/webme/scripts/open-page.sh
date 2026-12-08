@@ -69,6 +69,8 @@ EOF
 # switch desktops under the user, so there it falls back to a new window. The window must
 # belong to the browser being launched (resourceClass vs the command's name), or the tab
 # would go to some other window of that browser. Needs WEBME_LIST/WEBME_INDEX from show.sh.
+# WEBME_ANYWIN=1 (show.sh --load): with no project window there, any window of the browser on
+# the session's desktop will do.
 # $1 = browser command. Returns 0 when a window was activated.
 kde_reuse() {
   [[ -n ${WEBME_LIST:-} && -n ${WEBME_INDEX:-} ]] || return 1
@@ -80,8 +82,8 @@ kde_reuse() {
   b=$(basename "${1%% *}"); b=${b%-stable}; b=${b%-bin}; b=${b,,}
   js="${TMPDIR:-/tmp}/$tag.js"
   { webme_kwin_target_js "${PWD##*/}"; cat <<EOF
-const T = target(), titles = [$json], b = "$b";
-let hit = null;
+const T = target(), titles = [$json], b = "$b", anyWin = ${WEBME_ANYWIN:-0} === 1;
+let hit = null, any = null;
 if (T === workspace.currentDesktop) {
   for (const w of workspace.windowList()) {
     if (!w.normalWindow) continue;
@@ -89,8 +91,10 @@ if (T === workspace.currentDesktop) {
     const rc = (w.resourceClass || "").toString().toLowerCase();
     if (!b || !rc || !(rc.includes(b) || b.includes(rc))) continue;
     if (titles.some(t => (w.caption || "").startsWith(t))) { hit = w; break; }
+    if (!any) any = w;
   }
 }
+if (!hit && anyWin) hit = any;
 if (hit) { workspace.activeWindow = hit; print("$tag|reused"); }
 print("$tag-end");
 EOF

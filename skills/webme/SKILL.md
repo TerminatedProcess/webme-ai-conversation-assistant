@@ -106,6 +106,25 @@ desktop and a window of the browser there already shows the project's index
 or one of its pages, the new pages open as tabs in that window instead. Don't
 call `open-page.sh` yourself.
 
+### `webme load`: reopen pages on request
+
+`webme load` (or `/webme load <page>`) means the user lost a page (closed the
+tab, or it's on another desktop) and wants it back **here**. Match the words
+after `load` to pages on the open list (title, slug or purpose; several are
+fine); no words = the index plus every page on the list:
+
+```bash
+bash <this skill's folder>/scripts/show.sh --load "$f" <page.html> [...]   # named pages
+bash <this skill's folder>/scripts/show.sh --load --all "$f" "$index"      # no words: index + all pages
+```
+
+`--load` opens named pages even with Autoopen off or when they look open
+already, and on KDE puts them as tabs in **any** window of the designated
+browser on the session's desktop (not only one already showing this project);
+with none there, a new window moved to that desktop. `--all` opens every page
+on the list not already open there. The index's **Open All** button runs the
+same `--load --all`. Say in one line what was opened.
+
 Never kill a running browser to open a page. A tab the user opened is outside
 Claude's tab group, so Claude can't see or switch to it.
 

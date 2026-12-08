@@ -83,6 +83,7 @@ Just ask. In Claude Code you can also run the command directly: `/webme:webme`
 | `webme: mock up the settings screen we discussed` | An HTML/CSS mockup page |
 | `webme: release checklist for v2` | A checklist page, ticked off as you go |
 | *(later, same chat)* `add 2021 to the tax list` | The existing list page is updated, with arrows on the new rows |
+| `webme load` / `webme load cost chart` | Reopens the index and all pages, or just the named one, as tabs in the browser window on this session's desktop |
 | `webme: stop opening the cost chart` | Turns its Autoopen off; it stays on the index |
 | `webme: delete the cost chart` | Removes it from the index and deletes the file |
 
@@ -135,6 +136,9 @@ in that window rather than a new one. All of this goes through `scripts/show.sh`
 beacon script that tells the local webme server (below) it's open. On KDE
 Plasma, `show.sh` also checks that one of the project's pages is in a window
 on the session's desktop; elsewhere the beacon alone decides.
+
+**Open All** (top right) opens every page on the list that isn't open on this
+desktop yet, as tabs next to the index; `webme load` does the same from chat.
 
 Each row has:
 - an **auto** switch (on by default): off = the page stays on the index, one click away, but is never opened for you;

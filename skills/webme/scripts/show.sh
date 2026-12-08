@@ -3,7 +3,15 @@
 # The one entry point for opening pages. Claude runs it after creating or updating pages; the
 # session-start hook runs it with no pages (= the project's index + its Autoopen pages).
 #
-# Usage: show.sh <open-list.txt> [<page.html> ...]     → prints the pages it opened
+# Usage: show.sh [--load] [--all] <open-list.txt> [<page.html> ...]     → prints the pages it opened
+#
+#  --load  the user asked for it ("webme load", the index's Open All). Pages named on the command
+#          line open even when Autoopen is off or they look open already, and on KDE they open as
+#          tabs in any window of the browser on the session's desktop (not only one that already
+#          shows this project). With no pages named, it works like the plain call.
+#  --all   add every page on the list (Autoopen ignored); the not-named ones are skipped when
+#          already open.
+#          The index's Open All button runs `show.sh --load --all`.
 #
 # Rules:
 #  1. Open on the session's workspace: the desktop holding this Claude session's terminal window
@@ -15,24 +23,33 @@
 #     a window on the session's desktop shows one of this project's pages or its index (a caption
 #     shows only the active tab, so any of them means "this project's window is here").
 #     Elsewhere, liveness alone decides. Without python3 nothing can be checked: it opens.
-# Pages with Autoopen off are never opened by this script; the index is always a candidate.
+# Pages with Autoopen off are only opened by --load (named) or --all; the index is always a candidate.
 set -u
+load=0 all=0
+while [[ ${1:-} == --* ]]; do
+  case $1 in --load) load=1 ;; --all) all=1 ;; *) echo "show.sh: unknown option $1" >&2; exit 2 ;; esac
+  shift
+done
 list=$1; shift
 here=$(cd "$(dirname "$0")" && pwd)
 noauto=${list%.txt}.noauto.txt
 index=$(bash "$here/make-index.sh" "$list")   # also starts the server and adds the beacons
 
-# Candidates.
-cands=()
-if (( $# )); then cands=("$@")
+# Candidates. forced = pages named with --load: opened even if Autoopen is off or they look open.
+cands=() forced=()
+(( load )) && forced=("$@")
+if (( $# || all )); then
+  cands=("$@")
+  (( all )) && [[ -f $list ]] && while IFS= read -r f; do cands+=("$f"); done < <(awk 1 "$list")
 else
   cands=("$index")
   [[ -f $list ]] && while IFS= read -r f; do cands+=("$f"); done < <(awk 1 "$list")
 fi
+isforced() { printf '%s\n' "${forced[@]}" | grep -qxF "$1"; }
 want=()
 for p in "${cands[@]}"; do
   [[ -n $p && -f $p ]] || continue
-  [[ $p != "$index" ]] && grep -qxF "$p" "$noauto" 2>/dev/null && continue
+  (( ! all )) && ! isforced "$p" && [[ $p != "$index" ]] && grep -qxF "$p" "$noauto" 2>/dev/null && continue
   printf '%s\n' "${want[@]}" | grep -qxF "$p" || want+=("$p")
 done
 (( ${#want[@]} )) || exit 0
@@ -68,10 +85,10 @@ fi
 
 open=()
 for p in "${want[@]}"; do
-  (( here_ok )) && grep -qxF "$p" <<<"$live" && continue
+  (( here_ok )) && ! isforced "$p" && grep -qxF "$p" <<<"$live" && continue
   open+=("$p")
 done
 (( ${#open[@]} )) || exit 0
 # The list and index let open-page.sh find this project's window and add tabs to it.
-WEBME_LIST=$list WEBME_INDEX=$index bash "$here/open-page.sh" "${open[@]}"
+WEBME_LIST=$list WEBME_INDEX=$index WEBME_ANYWIN=$load bash "$here/open-page.sh" "${open[@]}"
 printf '%s\n' "${open[@]}"

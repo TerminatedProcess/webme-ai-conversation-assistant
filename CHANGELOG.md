@@ -2,6 +2,16 @@
 
 All notable changes to webme. Versions follow the plugin's `version` in `.claude-plugin/plugin.json`.
 
+## 1.9.0 (2026-12-07)
+
+### Added
+- **`webme load [page]`**: reopen lost pages on the session's desktop. Named pages open even
+  with Autoopen off or when they look open elsewhere; with no page named, the index and every
+  page not already open there. On KDE they open as tabs in any window of the designated browser
+  on that desktop (falls back to a new window moved there). New `show.sh --load` / `--all`.
+- **Open All** button on the index: opens every page on the list that isn't open on this desktop
+  yet (`POST /open-all` on webme-server → `show.sh --load --all`).
+
 ## 1.8.0 (2026-12-06)
 
 ### Changed

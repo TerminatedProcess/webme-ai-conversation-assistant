@@ -16,6 +16,8 @@ writes that token into the index page, which a remote website can't read.
   webme-server.py --inject <page>...  add/refresh the beacon snippet that reports a page as open
   POST /autoopen  {token, list, path, on: bool}      → add/remove path in <key>.noauto.txt
   POST /delete    {token, list, path}                → drop path from the lists, delete the file
+  POST /open-all  {token, list}                      → show.sh --load --all: open every page on the
+                                                       list that isn't open here yet
 
 `list` must be an open list in ~/webme/.open/, and `path` a line on it.
 Started by make-index.sh when it is down or outdated (`webme-server.py --check`).
@@ -30,6 +32,7 @@ HOME = Path.home() / "webme"
 OPEN = HOME / ".open"
 TOKEN_FILE = HOME / ".server-token"
 MAKE_INDEX = Path(__file__).with_name("make-index.sh")
+SHOW = Path(__file__).with_name("show.sh")
 PORT = int(os.environ.get("WEBME_PORT", str(7317 + os.getuid() % 1000)))
 LOCK = threading.Lock()  # one change at a time: every change rewrites whole list files
 TOKEN = ""
@@ -128,6 +131,11 @@ class H(BaseHTTPRequestHandler):
         lst = Path(str(d.get("list", ""))).resolve()
         if lst.parent != OPEN.resolve() or lst.suffix != ".txt" or lst.name.endswith(".noauto.txt") or not lst.is_file():
             return self.reply(400, {"error": "not an open list"})
+        if self.path == "/open-all":
+            # Detached: show.sh may wait on KWin; the index reloads on its own.
+            subprocess.Popen(["bash", str(SHOW), "--load", "--all", str(lst)], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return self.reply(200, {"ok": True})
         page = str(d.get("path", ""))
         if page not in lines(lst):
             return self.reply(404, {"error": "page is not on this list"})
